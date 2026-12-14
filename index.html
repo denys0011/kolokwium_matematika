@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Matematyka dyskretna — решения от руки</title>
+<meta name="claude:search" content="Анимированная тетрадь в клетку, где ручка сама пишет и рисует решения 8 задач (к каждому заданию — теория с примерами: циклы Эйлера и Гамильтона, матрица смежности, остовные деревья, полные, регулярные и двудольные графы) пробного экзамена по дискретной математике: циклы Гамильтона и Эйлера, граф по матрице смежности, остовные деревья, K6, 3-регулярные графы, лемма о рукопожатиях, циклы в Kn,n. Можно идти по шагам, ставить на паузу и менять скорость. Похоже на запись решения у доски.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--desk:#1b2440;--bar:#141b31;--ink:#eef1fb;--acc:#ffcf4a}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--desk);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{position:sticky;top:0;z-index:5;background:var(--bar);padding:10px 16px;box-shadow:0 2px 12px #0006}
+.row{max-width:1100px;margin:auto;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+h1{font:700 30px/1.05 Caveat,cursive;margin:0 12px 0 0;color:#fff}
+.tabs{display:flex;gap:6px;flex-wrap:wrap}
+button,select{font:600 15px Inter,sans-serif;min-height:40px;min-width:40px;border-radius:10px;border:1px solid #3a4670;background:#25305a;color:#fff;cursor:pointer;padding:0 12px}
+button:focus-visible,select:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.tabs button.on{background:var(--acc);color:#1b2440;border-color:var(--acc)}
+.ctl{margin-left:auto;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+#st{font-size:14px;opacity:.8;min-width:80px}
+main{max-width:1100px;margin:18px auto 60px;padding:0 12px}
+.paper{background-color:#fdfdf8;background-image:linear-gradient(#cfe0f2 1px,transparent 1px),linear-gradient(90deg,#cfe0f2 1px,transparent 1px);background-size:25px 25px;border-radius:6px;box-shadow:0 10px 40px #0008;position:relative;overflow:hidden}
+.paper::before{content:"";position:absolute;top:0;bottom:0;left:22px;width:2px;background:#e8a0a0}
+svg{display:block;width:100%;height:auto;font-family:Caveat,cursive}
+.hint{text-align:center;opacity:.7;font-size:14px;margin-top:12px}
+</style>
+<header><div class="row">
+<h1>Egzamin próbny — решение от руки</h1>
+<div class="tabs" id="tabs"></div>
+<div class="tabs" id="modes"><button data-k="s">Решение</button><button data-k="t">Теория и примеры</button></div>
+<div class="ctl">
+<button id="bPlay" title="Пробел">⏸ Пауза</button>
+<button id="bNext" title="Стрелка вправо">Шаг ›</button>
+<button id="bAll">Показать всё</button>
+<button id="bRe">↺ Заново</button>
+<select id="sp" aria-label="Скорость"><option value=".6">0.6×</option><option value="1" selected>1×</option><option value="1.6">1.6×</option><option value="2.5">2.5×</option><option value="4">4×</option></select>
+<span id="st"></span>
+</div></div></header>
+<main><div class="paper"><svg id="sv" viewBox="0 0 1000 900"><defs id="defs"></defs><g id="g"></g></svg></div>
+<p class="hint">Пробел — пауза/продолжить · → следующий шаг · 1–8 — номер задания · T — решение ⇄ теория</p></main>
+
+<script>
+{
+const INK='#1f3a9e',RED='#d1342f',GRN='#168a4a',PEN='#8a8a8a',BLK='#222';
+let seed=11;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
+const hand=(a,b)=>{const dx=b[0]-a[0],dy=b[1]-a[1],L=Math.hypot(dx,dy)||1,o=(rnd()-.5)*Math.min(6,L*.03);return `M${a[0]} ${a[1]} Q${(a[0]+b[0])/2-dy/L*o} ${(a[1]+b[1])/2+dx/L*o} ${b[0]} ${b[1]}`};
+const curve=(a,b,k)=>{const dx=b[0]-a[0],dy=b[1]-a[1],L=Math.hypot(dx,dy);return `M${a[0]} ${a[1]} Q${(a[0]+b[0])/2-dy/L*k} ${(a[1]+b[1])/2+dx/L*k} ${b[0]} ${b[1]}`};
+const loopD=(p,deg,s=85)=>{const a=deg*Math.PI/180,c1=[p[0]+s*Math.cos(a-.5),p[1]+s*Math.sin(a-.5)],c2=[p[0]+s*Math.cos(a+.5),p[1]+s*Math.sin(a+.5)];return `M${p[0]} ${p[1]} C${c1} ${c2} ${p[0]} ${p[1]}`};
+const loopC=(p,deg,s=85)=>{const a=deg*Math.PI/180;return [p[0]+s*.72*Math.cos(a),p[1]+s*.72*Math.sin(a)]};
+const ell=(x,y,rx,ry)=>`M${x+rx} ${y} A${rx} ${ry} 0 1 1 ${x-rx} ${y+2} A${rx} ${ry} 0 1 1 ${x+rx+4} ${y-3}`;
+const rect=(x,y,w,h)=>`M${x} ${y} L${x+w} ${y+1} L${x+w-1} ${y+h} L${x} ${y+h-1} Z`;
+
+const t=(x,y,s,o={})=>({k:'t',x,y,s,c:o.c||INK,z:o.z||26,b:o.b,a:o.a,box:o.box});
+const ln=(a,b,o={})=>({k:'p',d:hand(a,b),c:o.c||INK,w:o.w||2.6});
+const pa=(d,o={})=>({k:'p',d,c:o.c||INK,w:o.w||2.6});
+const dot=(p,c)=>({k:'d',x:p[0],y:p[1],c:c||BLK});
+const wait=ms=>({k:'w',ms});
+const chk=(x,y)=>pa(`M${x} ${y} l9 12 l22 -30`,{c:GRN,w:4});
+const crs=(x,y)=>pa(`M${x} ${y} l24 24 M${x+24} ${y} l-24 24`,{c:RED,w:4});
+const title=s=>[t(40,62,s,{z:42,b:1,c:RED}),pa(hand([40,76],[40+s.length*15,78]),{c:RED,w:2})];
+/* labels placed away from the centre of the vertex set */
+function labels(V,c,o={}){const ks=Object.keys(V),cx=ks.reduce((s,k)=>s+V[k][0],0)/ks.length,cy=ks.reduce((s,k)=>s+V[k][1],0)/ks.length;
+ return ks.map(k=>{const p=V[k];let dx=p[0]-cx,dy=p[1]-cy,L=Math.hypot(dx,dy);if(L<1){dx=1;dy=-1;L=1.41}const d=o.d||26;return t(p[0]+dx/L*d,p[1]+dy/L*d,o.name?o.name(k):k,{a:1,z:o.z||28,c:c||BLK})})}
+const dots=V=>Object.values(V).map(p=>dot(p));
+const edges=(V,E,o={})=>E.map(e=>ln(V[e[0]],V[e[1]],o));
+const path=(V,seq,o)=>pa(seq.map((k,i)=>(i?'L':'M')+V[k][0]+' '+V[k][1]).join(' '),o);
+
+/* ---------- ZADANIA ---------- */
+const T=[],TH={};
+{/* 1 */
+const V={1:[270,210],2:[365,305],3:[460,400],4:[365,495],5:[270,590],6:[175,495],7:[80,400],8:[175,305],9:[270,400]};
+const E=[[1,2],[2,3],[3,4],[4,5],[5,6],[6,7],[7,8],[8,1],[9,1],[9,2],[9,3],[9,4],[9,5],[9,6],[9,7],[9,8]];
+const x=560;
+T.push({h:860,s:[
+ [...title('Zadanie 1 — cykl Hamiltona'),t(40,130,'Перерисуем граф и пронумеруем вершины:')],
+ [...edges(V,E,{c:PEN,w:2.2}),...dots(V),...labels(V,BLK)],
+ [t(x,230,'Это «колесо»: центр 9 соединён'),t(x,265,'со всеми 8 вершинами ромба.')],
+ [t(x,330,'Цикл Гамильтона — проходим КАЖДУЮ',{c:RED}),t(x,365,'вершину ровно 1 раз и',{c:RED}),t(x,400,'возвращаемся в начало.',{c:RED})],
+ [t(x,465,'Идея: стартуем в 1, идём по ромбу'),t(x,500,'1→2→…→8, потом в центр 9'),t(x,535,'и из 9 обратно в 1'),t(x,570,'(рёбра 8–9 и 9–1 есть).')],
+ [path(V,[1,2,3,4,5,6,7,8,9,1],{c:RED,w:5})],
+ [t(x,630,'9 вершин, 9 рёбер, каждая — 1 раз ✓',{c:GRN})],
+ [t(40,710,'Odpowiedź:',{z:32,b:1}),t(40,775,'1 → 2 → 3 → 4 → 5 → 6 → 7 → 8 → 9 → 1',{z:40,c:RED,b:1,box:1})]
+]});}
+
+{/* 2 */
+const V={A:[90,170],B:[330,170],C:[330,410],D:[90,410]};const E=[['A','B'],['B','C'],['C','D'],['D','A'],['A','C']];
+const m1=o=>({A:[80+o,720],B:[220+o,720],C:[220+o,860],D:[80+o,860]});const M1=m1(0),M2=m1(330);
+const x=460,bx=x,lx=x+42;
+T.push({h:1010,s:[
+ [...title('Zadanie 2 — Euler / Hamilton'),...edges(V,E,{c:BLK,w:2.4}),...dots(V),...labels(V,BLK)],
+ [t(x,150,'Шаг 1. Степени вершин:'),t(x,190,'deg A = 3,   deg B = 2'),t(x,225,'deg C = 3,   deg D = 2'),
+  t(60,140,'3',{c:RED,z:24}),t(345,145,'2',{c:RED,z:24}),t(345,445,'3',{c:RED,z:24}),t(60,445,'2',{c:RED,z:24}),
+  t(x,265,'нечётных вершин ровно 2 (A и C)',{c:RED})],
+ [pa(rect(bx,312,28,28),{c:BLK,w:2}),t(lx,335,'Cykl Eulera',{z:30,b:1}),t(lx,368,'нужны ВСЕ степени чётные → НЕТ',{z:24}),crs(bx+2,314)],
+ [pa(rect(bx,402,28,28),{c:BLK,w:2}),t(lx,425,'Otwarta ścieżka Eulera',{z:30,b:1}),t(lx,458,'ровно 2 нечётные → ДА, начинаем в A, кончаем в C',{z:24})],
+ [...edges(M1,E,{c:PEN,w:2}),...dots(M1),...labels(M1,BLK,{z:22,d:18}),path(M1,['A','B','C','D','A','C'],{c:GRN,w:5}),
+  t(70,915,'A→B→C→D→A→C (все 5 рёбер)',{c:GRN,z:24}),chk(bx+2,414)],
+ [pa(rect(bx,492,28,28),{c:BLK,w:2}),t(lx,515,'Cykl Hamiltona',{z:30,b:1}),t(lx,548,'обходим квадрат A→B→C→D→A → ДА',{z:24}),
+  ...edges(M2,E,{c:PEN,w:2}),...dots(M2),...labels(M2,BLK,{z:22,d:18}),path(M2,['A','B','C','D','A'],{c:RED,w:5}),
+  t(400,915,'A→B→C→D→A',{c:RED,z:24}),chk(bx+2,504)],
+ [pa(rect(bx,582,28,28),{c:BLK,w:2}),t(lx,605,'Droga Hamiltona',{z:30,b:1}),t(lx,638,'есть цикл → тем более есть путь A→B→C→D',{z:24}),chk(bx+2,594)],
+ [t(40,980,'Zaznaczamy: ścieżka Eulera, cykl Hamiltona, droga Hamiltona',{z:32,b:1,c:RED})]
+]});}
+
+{/* 3 */
+const cx=[140,190,240,290],ry=[170,220,270,320];
+const A=[[2,1,0,3],[1,0,2,0],[0,2,1,1],[3,0,1,0]];
+const nums=[];A.forEach((r,i)=>r.forEach((v,j)=>nums.push(t(cx[j],ry[i],String(v),{a:1,z:32,c:BLK}))));
+const V={v1:[200,520],v2:[520,520],v3:[520,800],v4:[200,800]};
+const circ=(i,j)=>pa(ell(cx[j],ry[i],19,21),{c:RED,w:2.2});
+const x=380;
+T.push({h:900,s:[
+ [...title('Zadanie 3 — graf z macierzy'),t(40,250,'A =',{z:32,c:BLK}),
+  pa('M122 140 L110 140 L110 345 L122 345',{c:BLK,w:2.2}),...nums,pa('M308 140 L320 140 L320 345 L308 345',{c:BLK,w:2.2}),
+  ...['v1','v2','v3','v4'].map((s,j)=>t(cx[j],122,s,{a:1,z:20,c:PEN}))],
+ [t(x,150,'Матрица симметрична → читаем',{z:26}),t(x,185,'диагональ и то, что выше неё:',{z:26}),...dots(V),...labels(V,BLK,{z:30})],
+ [circ(0,0),t(x,240,'a11 = 2 → 2 петли при v1',{z:26}),pa(loopD(V.v1,-160,95)),pa(loopD(V.v1,-105,95))],
+ [circ(0,1),t(x,280,'a12 = 1 → 1 ребро v1–v2',{z:26}),ln(V.v1,V.v2)],
+ [circ(0,3),t(x,320,'a14 = 3 → 3 ребра v1–v4',{z:26}),ln(V.v1,V.v4),pa(curve(V.v1,V.v4,55)),pa(curve(V.v1,V.v4,-55))],
+ [circ(1,2),t(x,360,'a23 = 2 → 2 ребра v2–v3',{z:26}),pa(curve(V.v2,V.v3,40)),pa(curve(V.v2,V.v3,-40))],
+ [circ(2,2),t(x,400,'a33 = 1 → 1 петля при v3',{z:26}),pa(loopD(V.v3,40,95))],
+ [circ(2,3),t(x,440,'a34 = 1 → 1 ребро v3–v4',{z:26}),ln(V.v3,V.v4)],
+ [t(x+300,240,'остальные 0',{z:24,c:PEN}),t(x+300,270,'→ рёбер нет',{z:24,c:PEN})],
+ [t(690,560,'Проверка степеней:',{c:GRN,b:1}),t(690,600,'deg v1 = 2·2+1+3 = 8',{c:GRN,z:24}),t(690,635,'deg v2 = 1+2 = 3',{c:GRN,z:24}),
+  t(690,670,'deg v3 = 2+2·1+1 = 5',{c:GRN,z:24}),t(690,705,'deg v4 = 3+1 = 4',{c:GRN,z:24}),t(690,750,'Σ = 20 = 2·10 рёбер ✓',{c:GRN,z:26}),
+  t(690,790,'(петля даёт +2 к степени)',{c:PEN,z:20})]
+]});}
+
+{/* 4 */
+const V={a:[80,330],b:[260,330],c:[260,150],d:[440,150],e:[440,330]};
+const E=[['a','b'],['b','c'],['c','d'],['d','e'],['b','e'],['c','e']];
+const tri=(o,s,cl)=>{const W={b:[60+o,690],c:[60+o,590],d:[160+o,590],e:[160+o,690]};return [...edges(W,[['b','c'],['c','d'],['d','e'],['b','e'],['c','e']],{c:'#bbb',w:1.6}),...dots(W),...labels(W,BLK,{z:20,d:16}),path(W,s,{c:cl,w:4})]};
+const x=540;
+T.push({h:1010,s:[
+ [...title('Zadanie 4 — drzewa spinające'),...edges(V,E,{c:BLK,w:2.4}),pa(loopD(V.d,-40,110),{c:BLK,w:2.4}),pa(loopD(V.e,45,110),{c:BLK,w:2.4}),...dots(V),...labels(V,BLK)],
+ [t(x,140,'Шаг 1. Петля — это цикл,'),t(x,175,'в дерево не входит никогда.'),
+  ...[loopC(V.d,-40,110),loopC(V.e,45,110)].map(p=>crs(p[0]-12,p[1]-12))],
+ [t(x,235,'Шаг 2. a висит на одном ребре,'),t(x,270,'значит a–b есть в КАЖДОМ дереве.'),ln(V.a,V.b,{c:GRN,w:6})],
+ [t(x,330,'Шаг 3. Осталось: b, c, d, e'),t(x,365,'и 5 рёбер: bc, cd, de, eb, ce.')],
+ [t(40,460,'Дерево на 4 вершинах имеет 4 − 1 = 3 ребра.'),t(40,500,'Выбираем 3 ребра из 5:  C(5,3) = 10 наборов.',{c:BLK})],
+ [t(40,545,'Плохие наборы — образуют цикл (треугольник):',{c:RED}),...tri(0,['b','c','e','b'],RED),t(40,740,'{bc, ce, eb}',{z:24,c:RED}),
+  ...tri(220,['c','d','e','c'],RED),t(260,740,'{cd, de, ce}',{z:24,c:RED})],
+ [t(520,660,'10 − 2 = 8',{z:56,b:1,c:RED})],
+ [t(40,810,'Проверка другим способом:',{c:GRN,b:1}),t(40,848,'без ce: цикл b-c-d-e, убираем 1 из 4 рёбер → 4',{c:GRN,z:24}),
+  t(40,884,'с ce: b через bc или eb (2) × d через cd или de (2) → 4',{c:GRN,z:24}),t(40,920,'4 + 4 = 8 ✓',{c:GRN,z:28})],
+ [t(40,982,'Odpowiedź: G ma 8 drzew spinających.',{z:34,b:1,c:RED,box:1})]
+]});}
+
+{/* 5 */
+const V={};for(let k=0;k<6;k++){const a=(-90+60*k)*Math.PI/180;V[k+1]=[320+220*Math.cos(a),430+220*Math.sin(a)]}
+const S=[[1,2],[2,3],[3,4],[4,5],[5,6],[6,1]],D1=[[1,3],[2,4],[3,5],[4,6],[5,1],[6,2]],D2=[[1,4],[2,5],[3,6]];
+const x=640;
+T.push({h:760,s:[
+ [...title('Zadanie 5 — graf pełny K6'),t(40,130,'6 вершин, каждая соединена с каждой.'),...dots(V),...labels(V,BLK)],
+ [t(x,250,'Рёбер: C(6,2) = 6·5/2 = 15',{b:1})],
+ [t(x,310,'• стороны: 6',{c:INK}),...edges(V,S,{c:INK})],
+ [t(x,350,'• короткие диагонали: 6',{c:GRN}),...edges(V,D1,{c:GRN})],
+ [t(x,390,'• длинные диагонали: 3',{c:RED}),...edges(V,D2,{c:RED})],
+ [t(x,450,'6 + 6 + 3 = 15 ✓',{b:1}),t(x,500,'deg каждой вершины = 5'),t(x,560,'(любые 6 точек — главное,',{c:PEN,z:22}),t(x,590,'чтобы все пары были соединены)',{c:PEN,z:22})]
+]});}
+
+{/* 6 */
+const P=[[40,190],[520,190],[40,590],[520,590]];
+const Vq=o=>({1:[o[0]+120,o[1]+70],2:[o[0]+320,o[1]+70],3:[o[0]+320,o[1]+270],4:[o[0]+120,o[1]+270]});
+const g=P.map(Vq);
+const lb=V=>labels(V,PEN,{z:20,d:20});
+T.push({h:1080,s:[
+ [...title('Zadanie 6 — grafy 3-regularne, 4 wierzchołki'),t(40,125,'Каждая вершина — степень 3.  Рёбер: 4·3/2 = 6.'),t(40,160,'Петля даёт +2, кратные рёбра считаются по отдельности.',{z:24,c:PEN})],
+ [...dots(g[0]),...edges(g[0],[[1,2],[2,3],[3,4],[4,1],[1,3],[2,4]]),t(60,545,'1) K4 — prosty, spójny',{z:26,c:RED})],
+ [...dots(g[1]),ln(g[1][1],g[1][2]),pa(curve(g[1][1],g[1][2],45)),pa(curve(g[1][1],g[1][2],-45)),
+  ln(g[1][4],g[1][3]),pa(curve(g[1][4],g[1][3],45)),pa(curve(g[1][4],g[1][3],-45)),t(540,545,'2) dwie potrójne krawędzie (niespójny)',{z:26,c:RED})],
+ [...dots(g[2]),ln(g[2][1],g[2][2]),ln(g[2][4],g[2][3]),pa(loopD(g[2][1],-120,110)),pa(loopD(g[2][2],-60,110)),pa(loopD(g[2][3],60,110)),pa(loopD(g[2][4],120,110)),
+  t(60,945,'3) pętla przy każdym + 2 krawędzie',{z:26,c:RED})],
+ [...dots(g[3]),pa(curve(g[3][1],g[3][2],30)),pa(curve(g[3][1],g[3][2],-30)),pa(curve(g[3][4],g[3][3],30)),pa(curve(g[3][4],g[3][3],-30)),
+  ln(g[3][2],g[3][3]),ln(g[3][4],g[3][1]),t(540,945,'4) C4 z dwiema podwójnymi krawędziami',{z:26,c:RED})],
+ [...[0,1,2,3].flatMap(i=>[1,2,3,4].map(k=>t(g[i][k][0]+(k==1||k==4?-22:22),g[i][k][1]+(k<3?-14:24),'3',{z:20,c:GRN})))],
+ [t(40,1005,'Почему неизоморфны: 1 — простой; 2 — несвязный, без петель;',{z:24}),t(40,1040,'3 — есть петли; 4 — связный, но с кратными рёбрами.',{z:24})]
+]});}
+
+{/* 7 */
+T.push({h:640,s:[
+ [...title('Zadanie 7 — lemat o uściskach dłoni'),t(40,135,'Suma stopni = 2 · liczba krawędzi',{z:32,b:1}),t(40,172,'(каждое ребро считается дважды — по разу на каждом конце)',{z:22,c:PEN})],
+ [t(40,235,'Σ deg = 2 · 25 = 50',{z:36})],
+ [t(40,300,'Известные: 5·1 + 4·2 + 7·3 = 5 + 8 + 21 = 34',{z:32})],
+ [t(40,360,'Остаток на вершины степени 4:  50 − 34 = 16',{z:32})],
+ [t(40,420,'4 · x = 16   →   x = 4',{z:36,c:RED})],
+ [t(40,490,'|V| = 5 + 4 + 7 + 4 = 20',{z:42,b:1})],
+ [t(40,575,'Odpowiedź: graf ma 20 wierzchołków.',{z:36,b:1,c:RED,box:1})]
+]});}
+
+{/* 8 */
+const V={a1:[110,180],a2:[260,180],a3:[410,180],b1:[110,390],b2:[260,390],b3:[410,390]};
+const E=[];['a1','a2','a3'].forEach(a=>['b1','b2','b3'].forEach(b=>E.push([a,b])));
+const x=520;
+T.push({h:1000,s:[
+ [...title('Zadanie 8 — cykle Hamiltona w Kn,n'),...edges(V,E,{c:PEN,w:2}),...dots(V),
+  ...['a1','a2','a3'].map(k=>t(V[k][0],V[k][1]-26,k,{a:1,z:26,c:BLK})),...['b1','b2','b3'].map(k=>t(V[k][0],V[k][1]+30,k,{a:1,z:26,c:BLK})),
+  t(40,460,'пример: K3,3 (доля A сверху, B снизу)',{z:22,c:PEN})],
+ [t(x,160,'Каждое ребро идёт между A и B.'),t(x,195,'Значит цикл чередует: A B A B …'),t(x,230,'и проходит все 2n вершин.')],
+ [path(V,['a1','b1','a2','b2','a3','b3','a1'],{c:RED,w:5}),t(x,290,'a1 b1 a2 b2 a3 b3 a1',{c:RED})],
+ [t(40,540,'Считаем последовательности (старт и направление важны):',{b:1})],
+ [t(60,590,'• первая вершина — любая из 2n'),t(760,590,'2n',{c:RED,z:32})],
+ [t(60,635,'• порядок вершин ДРУГОЙ доли'),t(760,635,'n!',{c:RED,z:32})],
+ [t(60,680,'• порядок оставшихся n−1 вершин своей доли'),t(760,680,'(n−1)!',{c:RED,z:32})],
+ [t(40,750,'Итого: 2n · n! · (n−1)! = 2 · n! · n! = 2·(n!)²',{z:34,b:1})],
+ [t(40,810,'Проверка n = 2: K2,2 — квадрат: 4 старта × 2 направления = 8 = 2·(2!)² ✓',{z:24,c:GRN})],
+ [t(40,890,'Odpowiedź: 2·(n!)²',{z:44,b:1,c:RED,box:1}),
+  t(40,960,'(если старт и направление НЕ различать: 2(n!)² / (2·2n) = n!(n−1)!/2)',{z:22,c:PEN})]
+]});}
+
+
+{/* 2 — теория */
+const Bw=(o,y)=>({1:[o+20,y],2:[o+20,y+130],3:[o+150,y+65],4:[o+280,y],5:[o+280,y+130]});
+const BwE=[[1,2],[2,3],[3,1],[3,4],[4,5],[5,3]];
+const Hs=(o,y)=>({1:[o+150,y-15],2:[o+70,y+45],3:[o+230,y+45],4:[o+70,y+145],5:[o+230,y+145]});
+const HsE=[[1,2],[1,3],[2,3],[2,4],[3,5],[4,5]];
+const Sq=(o,y)=>({A:[o+60,y],B:[o+230,y],C:[o+230,y+140],D:[o+60,y+140]});
+const SqE=[['A','B'],['B','C'],['C','D'],['D','A'],['A','C']];
+const St=(o,y)=>({1:[o+150,y-10],2:[o+50,y+140],3:[o+250,y+140],4:[o+150,y+80]});
+const StE=[[4,1],[4,2],[4,3]];
+const Tl=(o,y)=>({1:[o+30,y+140],2:[o+30,y],3:[o+160,y+70],4:[o+300,y+70]});
+const TlE=[[1,2],[2,3],[3,1],[3,4]];
+const gr=(V,E)=>[...edges(V,E,{c:BLK,w:2.2}),...dots(V),...labels(V,BLK,{z:22,d:18})];
+const dg=(V,m,c)=>{const ks=Object.keys(V),cx=ks.reduce((a,k)=>a+V[k][0],0)/ks.length,cy=ks.reduce((a,k)=>a+V[k][1],0)/ks.length;return Object.keys(m).map(k=>{let dx=cx-V[k][0],dy=cy-V[k][1],l=Math.hypot(dx,dy);if(l<1){dx=0;dy=1;l=1}return t(V[k][0]+dx/l*24,V[k][1]+dy/l*24+(l<1.5?8:0),'deg '+m[k],{z:18,c:c||PEN,a:1})})};
+const L=40,R=540;
+const sec=(Y,ttl,d1,d2,rule,yes,no)=>[
+ [t(L,Y,ttl,{z:38,b:1,c:RED}),t(L,Y+42,d1),t(L,Y+77,d2),t(L,Y+114,rule,{c:BLK,b:1,z:25})],
+ [t(L+20,Y+160,'Пример — ДА',{c:GRN,b:1,z:26}),...yes],
+ [t(R,Y+160,'Пример — НЕТ',{c:RED,b:1,z:26}),...no]];
+const Y=[150,660,1170,1680];
+let V1=Bw(L+40,Y[0]+205),V2=Sq(R,Y[0]+205),V3=Hs(L+40,Y[1]+205),V4=St(R,Y[1]+205),V5=Hs(L+40,Y[2]+205),V6=Bw(R,Y[2]+205),V7=Tl(L+30,Y[3]+205),V8=St(R,Y[3]+205);
+T.push({n:'2: теория',h:2470,s:[
+ [...title('Zadanie 2 — разбор: Euler и Hamilton'),t(L,120,'Главное: Euler — про РЁБРА, Hamilton — про ВЕРШИНЫ.',{z:28,b:1})],
+ ...sec(Y[0],'1) Cykl Eulera','проходим КАЖДОЕ РЕБРО ровно 1 раз и возвращаемся в старт.','Вершины повторять можно!','Условие: граф связный и ВСЕ степени чётные.',
+   [...gr(V1,BwE),...dg(V1,{1:2,2:2,3:4,4:2,5:2},GRN),path(V1,[1,2,3,4,5,3,1],{c:GRN,w:5}),
+    t(L+20,Y[0]+395,'степени 2,2,4,2,2 — все чётные',{z:23}),t(L+20,Y[0]+428,'1→2→3→4→5→3→1 (все 6 рёбер)',{z:23,c:GRN})],
+   [...gr(V2,SqE),...dg(V2,{A:3,B:2,C:3,D:2},RED),pa(ell(V2.A[0],V2.A[1],20,20),{c:RED}),pa(ell(V2.C[0],V2.C[1],20,20),{c:RED}),
+    t(R,Y[0]+395,'граф из Zad. 2: A и C степени 3',{z:23}),t(R,Y[0]+428,'в нечётной вершине «застрянем» → НЕТ',{z:23,c:RED})]),
+ ...sec(Y[1],'2) Otwarta ścieżka Eulera','каждое РЕБРО ровно 1 раз, но конец ≠ начало.','Это «нарисовать фигуру, не отрывая ручки».','Условие: связный и РОВНО 2 нечётные вершины (старт и финиш).',
+   [...gr(V3,HsE),...dg(V3,{1:2,2:3,3:3,4:2,5:2},GRN),path(V3,[2,1,3,2,4,5,3],{c:GRN,w:5}),
+    t(L+20,Y[1]+395,'«домик»: нечётные только 2 и 3',{z:23}),t(L+20,Y[1]+428,'2→1→3→2→4→5→3 (все 6 рёбер)',{z:23,c:GRN})],
+   [...gr(V4,StE),...dg(V4,{1:1,2:1,3:1,4:3},RED),
+    t(R,Y[1]+395,'«звезда»: 4 нечётные вершины',{z:23}),t(R,Y[1]+428,'больше двух → нарисовать нельзя',{z:23,c:RED})]),
+ ...sec(Y[2],'3) Cykl Hamiltona','проходим КАЖДУЮ ВЕРШИНУ ровно 1 раз и возвращаемся.','Рёбра можно использовать НЕ все.','Формулы нет — ищем. Сразу НЕТ, если есть вершина степени 1.',
+   [...gr(V5,HsE),path(V5,[1,2,4,5,3,1],{c:RED,w:5}),
+    t(L+20,Y[2]+395,'«домик»: 1→2→4→5→3→1',{z:23,c:RED}),t(L+20,Y[2]+428,'ребро 2–3 просто не используем',{z:23})],
+   [...gr(V6,BwE),pa(ell(V6[3][0],V6[3][1],22,22),{c:RED}),
+    t(R,Y[2]+395,'«бабочка»: через 3 пришлось бы',{z:23}),t(R,Y[2]+428,'пройти дважды → НЕТ (а Эйлер есть!)',{z:23,c:RED})]),
+ ...sec(Y[3],'4) Droga Hamiltona','КАЖДУЮ ВЕРШИНУ ровно 1 раз, возвращаться НЕ нужно.','Есть cykl Hamiltona → убери 1 ребро → получишь drogę.','Тупик (степень 1) может быть только началом или концом.',
+   [...gr(V7,TlE),path(V7,[4,3,2,1],{c:RED,w:5}),
+    t(L+20,Y[3]+395,'цикла нет (у 4 степень 1),',{z:23}),t(L+20,Y[3]+428,'а дорога есть: 4→3→2→1',{z:23,c:RED})],
+   [...gr(V8,StE),path(V8,[2,4,3],{c:RED,w:5}),crs(V8[1][0]-12,V8[1][1]-30),
+    t(R,Y[3]+395,'из центра 4 уйдём только в 2 листа,',{z:23}),t(R,Y[3]+428,'третий лист не достать → НЕТ',{z:23,c:RED})]),
+ [t(L,2195,'Шпаргалка',{z:36,b:1,c:RED}),
+  t(L,2240,'0 нечётных → cykl Eulera;  2 нечётных → otwarta ścieżka;  4 и больше → ничего',{z:25}),
+  t(L,2278,'Cykl Eulera и otwarta ścieżka Eulera в одном графе вместе НЕ бывают.',{z:25}),
+  t(L,2316,'Cykl Hamiltona ⇒ droga Hamiltona (обратно — не всегда).',{z:25})],
+ [t(L,2390,'Ответ Zad. 2: ścieżka Eulera, cykl Hamiltona, droga Hamiltona',{z:28,b:1,c:RED,box:1})]
+]});
+TH[2]=T.pop();}
+
+/* ---------- ТЕОРИЯ к заданиям 1,3–8 ---------- */
+const poly=(n,cx,cy,r,a0=-90,s=1)=>{const V={};for(let k=0;k<n;k++){const a=(a0+360/n*k)*Math.PI/180;V[k+s]=[cx+r*Math.cos(a),cy+r*Math.sin(a)]}return V};
+const allE=V=>{const k=Object.keys(V),E=[];for(let i=0;i<k.length;i++)for(let j=i+1;j<k.length;j++)E.push([k[i],k[j]]);return E};
+const cyE=V=>{const k=Object.keys(V);return k.map((x,i)=>[x,k[(i+1)%k.length]])};
+const G2=(V,E,o={})=>[...edges(V,E,{c:o.c||BLK,w:o.w||2.2}),...dots(V),...(o.nl?[]:labels(V,BLK,{z:o.z||22,d:18}))];
+const DG=(V,m,c)=>{const ks=Object.keys(V),cx=ks.reduce((a,k)=>a+V[k][0],0)/ks.length,cy=ks.reduce((a,k)=>a+V[k][1],0)/ks.length;return Object.keys(m).map(k=>{let dx=cx-V[k][0],dy=cy-V[k][1],l=Math.hypot(dx,dy);if(l<1){dx=0;dy=1;l=1}return t(V[k][0]+dx/l*26,V[k][1]+dy/l*26,'deg '+m[k],{z:18,c:c||PEN,a:1})})};
+const mat=(x,y,M,c=42,hl=[])=>{const r=M.length,w=M[0].length,o=[pa(`M${x+8} ${y} L${x} ${y} L${x} ${y+r*c} L${x+8} ${y+r*c}`,{c:BLK,w:2}),pa(`M${x+w*c+12} ${y} L${x+w*c+20} ${y} L${x+w*c+20} ${y+r*c} L${x+w*c+12} ${y+r*c}`,{c:BLK,w:2})];
+ M.forEach((row,i)=>row.forEach((v,j)=>o.push(t(x+10+c/2+j*c,y+c/2+i*c,String(v),{a:1,z:28,c:BLK}))));hl.forEach(([i,j])=>o.push(pa(ell(x+10+c/2+j*c,y+c/2+i*c,17,18),{c:RED,w:2})));return o};
+const tx=(x,y,l,o={})=>Array.isArray(l)?t(x,y,l[0],{...o,...l[1]}):t(x,y,l,o);
+function mkTh(z,ttl,intro,secs,outro){
+ const s=[[...title(ttl),...intro.map((l,i)=>tx(40,124+i*36,l,{z:28,b:1}))]];let y=124+intro.length*36+50;
+ for(const c of secs){
+  s.push([t(40,y,c.t,{z:36,b:1,c:RED}),...c.l.map((l,i)=>tx(40,y+44+i*36,l))]);
+  const yg=y+44+c.l.length*36+16;
+  if(!c.L&&!c.R){y=yg+30;continue}
+  for(const [f,x] of [[c.L,60],[c.R,540]]){if(!f)continue;const r=f(x,yg+50);
+   s.push([t(x,yg,r.h,{z:26,b:1,c:r.c||GRN}),...(r.ops||[]),...(r.cap||[]).filter(Boolean).map((l,i)=>tx(x,yg+262+i*33,l,{z:23}))])}
+  y=yg+262+66+44}
+ if(outro){s.push([t(40,y,'Шпаргалка',{z:36,b:1,c:RED}),...outro.map((l,i)=>tx(40,y+44+i*38,l,{z:25}))]);y+=44+outro.length*38}
+ TH[z]={h:y+40,s}}
+
+/* 1 */
+{const W4=(x,y)=>({...poly(4,x+170,y+85,95,-135),5:[x+170,y+85]});const W4E=[[1,2],[2,3],[3,4],[4,1],[5,1],[5,2],[5,3],[5,4]];
+mkTh(1,'Теория к Zad. 1 — cykl Hamiltona',['Hamilton — про ВЕРШИНЫ: каждая ровно 1 раз.'],[
+ {t:'1) Что такое cykl Hamiltona',l:['обходим КАЖДУЮ вершину ровно 1 раз и возвращаемся в начало','n вершин → в цикле n рёбер; рёбра можно использовать не все','записываем списком вершин: первая = последняя'],
+  L:(x,y)=>{const V=poly(6,x+170,y+85,90);return{h:'Пример 1: шестиугольник',ops:[...G2(V,cyE(V)),path(V,[1,2,3,4,5,6,1],{c:RED,w:5})],cap:['1→2→3→4→5→6→1',['6 вершин → 6 рёбер в цикле',{c:RED}]]}},
+  R:(x,y)=>{const V={1:[x+60,y],2:[x+280,y],3:[x+280,y+170],4:[x+60,y+170]};return{h:'Пример 2: K4',ops:[...G2(V,allE(V)),path(V,[1,3,2,4,1],{c:RED,w:5})],cap:['1→3→2→4→1 (а можно 1→2→3→4→1)',['ответов много — подходит любой',{c:RED}]]}}},
+ {t:'2) Граф-колесо',l:['колесо = цикл по краю + центр, соединённый со ВСЕМИ вершинами края','приём: идём по краю, а центр вставляем между двумя соседями','у любого колеса cykl Hamiltona есть (как в Zad. 1)'],
+  L:(x,y)=>{const V={...poly(5,x+170,y+92,95),6:[x+170,y+92]};return{h:'Колесо W5',ops:[...G2(V,[...cyE(poly(5,0,0,1)),[6,1],[6,2],[6,3],[6,4],[6,5]]),path(V,[1,2,3,4,5,6,1],{c:RED,w:5})],cap:['1→2→3→4→5→6→1',['центр 6 — между 5 и 1',{c:RED}]]}},
+  R:(x,y)=>{const V=W4(x,y);return{h:'Колесо W4',ops:[...G2(V,W4E),path(V,[1,2,5,3,4,1],{c:RED,w:5})],cap:['1→2→5→3→4→1',['центр можно вставить в любое место края',{c:RED}]]}}},
+ {t:'3) Типичные ошибки',l:['каждая вершина — ровно 1 раз (кроме повтора старта в конце)','каждые две соседние вершины в записи должны быть соединены ребром'],
+  L:(x,y)=>{const V=W4(x,y);return{h:'Ошибка 1',c:RED,ops:[...G2(V,W4E),path(V,[1,2,3,4,1],{c:RED,w:5}),pa(ell(V[5][0],V[5][1],22,22),{c:RED})],cap:['1→2→3→4→1 — вершина 5 пропущена',['это НЕ cykl Hamiltona',{c:RED}]]}},
+  R:(x,y)=>{const V=poly(6,x+170,y+85,90);const m=[(V[4][0]+V[6][0])/2,(V[4][1]+V[6][1])/2];return{h:'Ошибка 2',c:RED,ops:[...G2(V,cyE(V)),path(V,[1,2,3,4,6,5,1],{c:RED,w:4}),crs(m[0]-12,m[1]-12)],cap:['1→2→3→4→6→5→1 — ребра 4–6 нет',['шаг без ребра → неверно',{c:RED}]]}}}
+],['n вершин → в записи n+1 номер (первый = последний)','Проверка: все вершины по 1 разу + каждый шаг по ребру','Колесо: обходим край, центр — между двумя соседями']);}
+
+/* 3 */
+{const MG=(x,y)=>({v1:[x+70,y+95],v2:[x+200,y+95]});
+mkTh(3,'Теория к Zad. 3 — macierz sąsiedztwa',['Матрица — это таблица «сколько рёбер между кем».'],[
+ {t:'1) Что хранит матрица',l:['aij (i ≠ j) = сколько рёбер между vi и vj','aii (диагональ) = сколько ПЕТЕЛЬ при vi','граф неориентированный → матрица симметрична: aij = aji'],
+  L:(x,y)=>{const V={v1:[x+80,y+15],v2:[x+20,y+160],v3:[x+150,y+160]};return{h:'Простой граф',ops:[...G2(V,[['v1','v2'],['v1','v3']]),...mat(x+200,y+20,[[0,1,1],[1,0,0],[1,0,0]],40)],cap:['рёбра v1–v2 и v1–v3',['диагональ из нулей → петель нет',{c:RED}]]}},
+  R:(x,y)=>{const V=MG(x,y);return{h:'Мультиграф',ops:[...dots(V),...labels(V,BLK,{z:22,d:20}),pa(curve(V.v1,V.v2,30)),pa(curve(V.v1,V.v2,-30)),pa(loopD(V.v1,180,90)),...mat(x+260,y+50,[[1,2],[2,0]],42)],cap:['a11 = 1 петля,  a12 = a21 = 2 ребра',['число > 1 → кратные рёбра',{c:RED}]]}}},
+ {t:'2) Степень вершины по матрице',l:['deg vi = сумма строки i + ещё раз aii (петля даёт 2)','Σ всех степеней = 2 · число рёбер'],
+  L:(x,y)=>{const V=MG(x,y);return{h:'Тот же мультиграф',ops:[...dots(V),...labels(V,BLK,{z:22,d:20}),pa(curve(V.v1,V.v2,30)),pa(curve(V.v1,V.v2,-30)),pa(loopD(V.v1,180,90)),t(V.v1[0]+10,V.v1[1]+70,'deg 4',{c:RED,z:22}),t(V.v2[0]-10,V.v2[1]+70,'deg 2',{c:RED,z:22})]}},
+  R:(x,y)=>({h:'Считаем',c:INK,ops:[t(x,y+10,'строка v1: 1 + 2 = 3'),t(x,y+50,'+ петля ещё раз: 3 + 1 = 4',{c:RED}),t(x,y+90,'строка v2: 2 + 0 = 2'),t(x,y+140,'Σ = 6 = 2 · 3 ребра ✓',{c:GRN,b:1})]})},
+ {t:'3) Как рисовать граф по матрице',l:['1) ставим все вершины','2) читаем только диагональ и ВЫШЕ (ниже — то же самое, иначе нарисуем дважды)','3) число k → k рёбер (дугами), на диагонали k → k петель'],
+  L:(x,y)=>({h:'Матрица',ops:[...['v1','v2','v3'].map((s,j)=>t(x+60+35+j*50,y-8,s,{z:18,c:PEN,a:1})),...mat(x+60,y+10,[[0,2,1],[2,1,0],[1,0,0]],50,[[0,1],[0,2],[1,1]])],cap:['обводим ненулевые на диагонали и выше','']}),
+  R:(x,y)=>{const V={v1:[x+60,y+30],v2:[x+280,y+30],v3:[x+170,y+170]};return{h:'Граф',ops:[...dots(V),...labels(V,BLK,{z:22,d:20}),pa(curve(V.v1,V.v2,28)),pa(curve(V.v1,V.v2,-28)),ln(V.v1,V.v3),pa(loopD(V.v2,-40,90))],cap:['a12 = 2 → 2 дуги, a13 = 1 → ребро',['a22 = 1 → петля при v2',{c:RED}]]}}}
+],['Симметричная матрица → граф неориентированный','Читаем диагональ и выше — иначе нарисуем рёбра дважды','deg vi = сумма строки + aii ещё раз']);}
+
+/* 4 */
+{const sq=(x,y,s)=>({1:[x,y],2:[x+s,y],3:[x+s,y+s],4:[x,y+s]});
+mkTh(4,'Теория к Zad. 4 — drzewa spinające',['Дерево = связно и без циклов.'],[
+ {t:'1) Drzewo spinające',l:['дерево: связный граф без циклов; n вершин → n − 1 рёбер','drzewo spinające — дерево из рёбер графа, проходящее через ВСЕ вершины','вершины оставляем все, лишние рёбра убираем'],
+  L:(x,y)=>{const V=sq(x+80,y+10,160);return{h:'Граф C4',ops:G2(V,cyE(V)),cap:['4 вершины, 4 ребра, 1 цикл',['дерево = 4 − 1 = 3 ребра',{c:RED}]]}},
+  R:(x,y)=>{const o=[];for(let k=0;k<4;k++){const V=sq(x+k*100,y+50,70),E=cyE(V);o.push(...edges(V,E.filter((_,i)=>i!==k),{c:GRN,w:3}),...dots(V))}return{h:'Все 4 дерева',ops:o,cap:['убираем по одному ребру цикла',['→ 4 разных дерева',{c:GRN}]]}}},
+ {t:'2) Что убираем всегда и что берём всегда',l:['петля = цикл → в дерево НИКОГДА не входит','мост (единственное ребро к вершине) → входит ВСЕГДА','из кратных рёбер в дерево попадает максимум одно'],
+  L:(x,y)=>{const V={1:[x+60,y+20],2:[x+60,y+160],3:[x+190,y+90],4:[x+330,y+90]},c=loopC(V[1],-150,90);return{h:'Пример 1',ops:[...G2(V,[[1,2],[2,3],[3,1],[3,4]]),pa(loopD(V[1],-150,90)),crs(c[0]-12,c[1]-12),ln(V[3],V[4],{c:GRN,w:6})],cap:['петлю ✗, мост 3–4 ✓',['деревьев — как у треугольника: 3',{c:GRN}]]}},
+  R:(x,y)=>{const V={1:[x+40,y+90],2:[x+190,y+90],3:[x+330,y+90]};return{h:'Пример 2',ops:[...dots(V),...labels(V,BLK,{z:22,d:20}),pa(curve(V[1],V[2],35)),pa(curve(V[1],V[2],-35)),ln(V[2],V[3])],cap:['из двух рёбер 1–2 берём одно',['2 · 1 = 2 дерева',{c:GRN}]]}}},
+ {t:'3) Подсчёт: выбрать и вычесть',l:['нужно n − 1 рёбер из m: всего C(m, n−1) наборов','вычитаем наборы, в которых есть цикл','для полного графа Kn есть формула Кэли: nⁿ⁻²'],
+  L:(x,y)=>{const V=poly(3,x+170,y+100,90);return{h:'Треугольник',ops:G2(V,cyE(V)),cap:['C(3,2) = 3, цикла из 2 рёбер нет',['→ 3 дерева',{c:GRN}]]}},
+  R:(x,y)=>{const V=sq(x+80,y+10,160);return{h:'K4',ops:[...G2(V,allE(V)),path(V,[1,2,3,1],{c:RED,w:4})],cap:['C(6,3) = 20, минус 4 треугольника = 16',['Кэли: 4² = 16 ✓',{c:GRN}]]}}}
+],['Петли выкидываем, мосты берём всегда','Кратные рёбра: количество умножается на их число','Проверяй вторым способом — разбором случаев']);}
+
+/* 5 */
+mkTh(5,'Теория к Zad. 5 — graf pełny Kn',['Полный граф: «каждая с каждой».'],[
+ {t:'1) Граф полный Kn',l:['каждая вершина соединена с КАЖДОЙ другой (без петель и кратных рёбер)','рёбер: C(n,2) = n(n−1)/2','степень каждой вершины = n − 1'],
+  L:(x,y)=>{const A=poly(3,x+80,y+100,75),B=poly(4,x+280,y+95,90,-45);return{h:'K3 и K4',ops:[...G2(A,allE(A),{nl:1}),...G2(B,allE(B),{nl:1})],cap:['K3: 3 ребра, deg 2',['K4: 6 рёбер, deg 3',{c:RED}]]}},
+  R:(x,y)=>{const V=poly(5,x+170,y+88,85);return{h:'K5',ops:G2(V,allE(V)),cap:['K5: 5·4/2 = 10 рёбер',['deg каждой = 4 (внутри — звезда)',{c:RED}]]}}},
+ {t:'2) Как рисовать и проверять',l:['ставим n точек по кругу (правильный многоугольник)','из каждой точки — линии ко всем остальным','проверка: число рёбер = n(n−1)/2'],
+  L:(x,y)=>{const o=[t(x,y+40,'n =',{c:BLK}),t(x,y+100,'рёбер =',{c:BLK})];[2,3,4,5,6,7].forEach((n,i)=>{o.push(t(x+110+i*45,y+40,String(n),{a:1,z:28}),t(x+110+i*45,y+100,String(n*(n-1)/2),{a:1,z:28,c:RED}))});return{h:'Таблица',ops:o,cap:['каждая новая вершина добавляет n − 1 рёбер','']}},
+  R:(x,y)=>{const V=poly(6,x+170,y+95,95);return{h:'K6 — считаем',ops:[...G2(V,allE(V),{c:PEN,w:1.6}),...edges(V,[[1,2],[1,3],[1,4],[1,5],[1,6]],{c:RED,w:3.5})],cap:['из каждой вершины 5 рёбер: 6·5 = 30',['каждое посчитали 2 раза → 30/2 = 15',{c:RED}]]}}}
+],['Kn: n(n−1)/2 рёбер, все степени n − 1','K4 = 6,  K5 = 10,  K6 = 15 рёбер']);
+
+/* 6 */
+mkTh(6,'Теория к Zad. 6 — grafy regularne i izomorfizm',['k-регулярный = у всех вершин степень k.'],[
+ {t:'1) Граф k-регулярный',l:['все вершины одной степени k','рёбер = n · k / 2 (лемма о рукопожатиях)','n · k должно быть чётным → 3-регулярного графа на 5 вершинах нет'],
+  L:(x,y)=>{const V=poly(5,x+170,y+88,82);return{h:'2-регулярный: C5',ops:G2(V,cyE(V)),cap:['все deg 2, рёбер 5·2/2 = 5','']}},
+  R:(x,y)=>{const A=poly(3,x+170,y+105,105),B=poly(3,x+170,y+105,45,-90,4),V={...A,...B};return{h:'3-регулярный: призма',ops:G2(V,[[1,2],[2,3],[3,1],[4,5],[5,6],[6,4],[1,4],[2,5],[3,6]],{nl:1}),cap:['6 вершин, 6·3/2 = 9 рёбер',['все deg 3',{c:RED}]]}}},
+ {t:'2) Петли и кратные рёбра',l:['петля даёт +2 к степени','k одинаковых рёбер дают +k каждому концу','поэтому deg 3 можно набрать: 1+1+1,  2+1 (петля + ребро),  3 (тройное ребро)'],
+  L:(x,y)=>{const a=[x+40,y+90],b=[x+180,y+90],c1=[x+290,y+90],c2=[x+370,y+90];return{h:'Способы набрать deg 3',ops:[dot(a),ln(a,[x+10,y+30]),ln(a,[x+10,y+150]),ln(a,[x+100,y+90]),dot(b),pa(loopD(b,-90,80)),ln(b,[x+180,y+170]),dot(c1),dot(c2),ln(c1,c2),pa(curve(c1,c2,30)),pa(curve(c1,c2,-30)),
+    t(x+40,y+200,'1+1+1',{a:1,z:24,c:RED}),t(x+180,y+200,'2+1',{a:1,z:24,c:RED}),t(x+330,y+200,'3',{a:1,z:24,c:RED})]}},
+  R:(x,y)=>{const a=[x+30,y+90],b=[x+150,y+90],c=[x+230,y+90],d=[x+350,y+90];return{h:'3-регулярные на 2 вершинах',ops:[dot(a),dot(b),ln(a,b),pa(curve(a,b,35)),pa(curve(a,b,-35)),dot(c),dot(d),ln(c,d),pa(loopD(c,180,70)),pa(loopD(d,0,70))],cap:['тройное ребро  и  «гантель»',['уже 2 разных графа!',{c:RED}]]}}},
+ {t:'3) Изоморфизм — как отличить графы',l:['изоморфны = один и тот же граф, только нарисован/подписан иначе','разные, если отличается: число петель, кратных рёбер, связность, циклы','одинаковые степени ещё НЕ значат, что графы одинаковые'],
+  L:(x,y)=>{const A={1:[x+20,y+20],2:[x+150,y+20],3:[x+150,y+150],4:[x+20,y+150]},B={...poly(3,x+290,y+100,90),4:[x+290,y+100]};return{h:'Один и тот же K4',ops:[...G2(A,allE(A),{nl:1}),...G2(B,allE(B),{nl:1})],cap:['оба — «каждая с каждой»',['→ изоморфны',{c:GRN}]]}},
+  R:(x,y)=>{const A=poly(6,x+90,y+95,75),B=poly(3,x+270,y+50,42),C=poly(3,x+330,y+140,42);return{h:'Разные',c:RED,ops:[...G2(A,cyE(A),{nl:1}),...G2(B,cyE(B),{nl:1}),...G2(C,cyE(C),{nl:1})],cap:['все deg 2, но 1 и 2 компоненты',['→ НЕ изоморфны',{c:RED}]]}}}
+],['3-регулярный на 4 вершинах: всегда 6 рёбер (с петлями и кратными)','Для 4 разных графов меняй петли / кратные рёбра / связность']);
+
+/* 7 */
+mkTh(7,'Теория к Zad. 7 — lemat o uściskach dłoni',['Σ deg(v) = 2 · |E|'],[
+ {t:'1) Почему так',l:['у каждого ребра 2 конца → каждое ребро добавляет к сумме ровно 2','петля тоже даёт 2 (оба конца в одной вершине)','следствие: число вершин НЕЧЁТНОЙ степени всегда чётное'],
+  L:(x,y)=>{const V={1:[x+40,y+20],2:[x+40,y+160],3:[x+180,y+90],4:[x+330,y+90]};return{h:'Проверим',ops:[...G2(V,[[1,2],[2,3],[3,1],[3,4]]),...DG(V,{1:2,2:2,3:3,4:1},RED)],cap:['2 + 2 + 3 + 1 = 8',['рёбер 4 → 2·4 = 8 ✓',{c:GRN}]]}},
+  R:(x,y)=>({h:'Такого графа нет',c:RED,ops:[t(x,y+10,'степени: 3, 3, 3'),t(x,y+55,'сумма = 9 — нечётная'),t(x,y+100,'а должна быть 2·|E| (чётная)'),t(x,y+150,'→ граф НЕ существует',{c:RED,b:1,z:30})]})},
+ {t:'2) Типовые задачи',l:['Сколько рёбер? 6 вершин степени 3 → 6·3/2 = 9',['Сколько вершин? 10 рёбер, 2 вершины deg 4, остальные deg 3:',{c:BLK}],'   2·10 = 20;  20 − 2·4 = 12;  12/3 = 4  →  2 + 4 = 6 вершин','Существует ли? степени 1,2,3,4,5 → сумма 15 нечётная → НЕТ']}
+],['Всегда начинай с: сумма степеней = 2·|E|','Вычти известные степени, остаток раздели на неизвестную степень']);
+
+/* 8 */
+{const K=(x,y,na,nb)=>{const V={};for(let i=1;i<=na;i++)V['a'+i]=[x+30+(na==2?70:0)+(i-1)*(na==2?160:150),y+10];for(let i=1;i<=nb;i++)V['b'+i]=[x+30+(nb==2?70:0)+(i-1)*(nb==2?160:150),y+145];const E=[];for(let i=1;i<=na;i++)for(let j=1;j<=nb;j++)E.push(['a'+i,'b'+j]);return{V,E}};
+const lab=V=>Object.keys(V).map(k=>t(V[k][0],V[k][1]+(k[0]=='a'?-22:24),k,{a:1,z:22,c:BLK}));
+mkTh(8,'Теория к Zad. 8 — grafy dwudzielne Kn,n',['Двудольный: две «команды», рёбра только между ними.'],[
+ {t:'1) Граф двудольный',l:['вершины делятся на 2 доли A и B','рёбра только МЕЖДУ долями, внутри доли — нет','Kn,m — полный двудольный: каждая из A с каждой из B, рёбер n·m'],
+  L:(x,y)=>{const{V,E}=K(x,y,2,3);return{h:'K2,3',ops:[...edges(V,E,{c:BLK,w:2.2}),...dots(V),...lab(V)],cap:['2·3 = 6 рёбер','']}},
+  R:(x,y)=>{const V=poly(3,x+170,y+100,90);return{h:'НЕ двудольный',c:RED,ops:G2(V,cyE(V)),cap:['треугольник: 2 вершины попадут в одну долю,',['а они соединены → нельзя',{c:RED}]]}}},
+ {t:'2) Циклы в двудольном графе',l:['цикл чередует A, B, A, B … → длина цикла всегда ЧЁТНАЯ','cykl Hamiltona в Kn,m возможен только при n = m','в Kn,n такой цикл имеет длину 2n'],
+  L:(x,y)=>{const{V,E}=K(x,y,3,3);return{h:'K3,3: есть',ops:[...edges(V,E,{c:PEN,w:1.8}),...dots(V),...lab(V),path(V,['a1','b1','a2','b2','a3','b3','a1'],{c:RED,w:5})],cap:[['a1 b1 a2 b2 a3 b3 a1',{c:RED}],'']}},
+  R:(x,y)=>{const{V,E}=K(x,y,2,3);return{h:'K2,3: нет',c:RED,ops:[...edges(V,E,{c:PEN,w:1.8}),...dots(V),...lab(V),path(V,['b1','a1','b2','a2','b3'],{c:RED,w:5}),pa(ell(V.b3[0],V.b3[1],20,20),{c:RED})],cap:['из b3 в b1 напрямую нельзя (одна доля)',['A кончились → цикла НЕТ',{c:RED}]]}}},
+ {t:'3) Подсчёт: правило умножения',l:['выборы на каждом шаге перемножаем','n! = 1·2·…·n — число способов упорядочить n вершин','читай условие: различаются ли старт и направление?'],
+  L:(x,y)=>{const V={a1:[x+60,y+20],b1:[x+260,y+20],a2:[x+260,y+160],b2:[x+60,y+160]};return{h:'K2,2 — квадрат',ops:[...G2(V,[['a1','b1'],['b1','a2'],['a2','b2'],['b2','a1']]),path(V,['a1','b1','a2','b2','a1'],{c:RED,w:4})],cap:['2·(2!)² = 8 последовательностей','']}},
+  R:(x,y)=>{const L8=['a1 b1 a2 b2 a1','a1 b2 a2 b1 a1','a2 b1 a1 b2 a2','a2 b2 a1 b1 a2','b1 a1 b2 a2 b1','b1 a2 b2 a1 b1','b2 a1 b1 a2 b2','b2 a2 b1 a1 b2'];return{h:'Все 8',ops:L8.map((s,i)=>t(x+(i>3?200:0),y+10+(i%4)*42,s,{z:23,c:i%2?INK:RED}))}}}
+],['Kn,n: 2·(n!)², если старт и направление различаем','Не различаем → делим на 2n и на 2: n!(n−1)!/2']);}
+
+/* ---------- ДВИЖОК ---------- */
+const NS='http://www.w3.org/2000/svg',sv=document.getElementById('sv'),G=document.getElementById('g'),defs=document.getElementById('defs');
+const mk=(tag,at,p)=>{const e=document.createElementNS(NS,tag);for(const k in at)e.setAttribute(k,at[k]);p.appendChild(e);return e};
+let cur=0,step=0,token=0,speed=1,paused=false,auto=true,busy=false,instant=false,uid=0;
+const pen=mk('g',{},sv);
+pen.innerHTML='<path d="M0 0 L5 -15 L44 -62 L34 -70 L-4 -22 Z" fill="#2c3e8f" stroke="#111" stroke-width="1.2"/><path d="M0 0 L5 -15 L-4 -22 Z" fill="#e9d3a5" stroke="#111" stroke-width="1"/><path d="M38 -66 L48 -76 L56 -68 L46 -58 Z" fill="#111"/>';
+let lastScroll=0;
+function movePen(x,y){pen.setAttribute('transform',`translate(${x} ${y})`);const n=performance.now();if(n-lastScroll>500&&!instant){const r=pen.getBoundingClientRect();if(r.bottom>innerHeight-70||r.top<70){lastScroll=n;scrollBy({top:r.top-innerHeight*.45,behavior:'smooth'})}}}
+function anim(ms,fn,tk){if(instant){fn(1);return Promise.resolve()}return new Promise(res=>{let el=0,last=performance.now();const f=now=>{if(tk!==token)return res();if(!paused)el+=(now-last)*speed;last=now;const p=Math.min(1,el/ms);fn(p);p<1?requestAnimationFrame(f):res()};requestAnimationFrame(f)})}
+function run(op,tk){
+ if(op.k==='w')return anim(op.ms,()=>{},tk);
+ if(op.k==='d'){const c=mk('circle',{cx:op.x,cy:op.y,r:0,fill:op.c},G);movePen(op.x,op.y);return anim(120,p=>c.setAttribute('r',5.5*p),tk)}
+ if(op.k==='t'){const e=mk('text',{x:op.x,y:op.y,fill:op.c,'font-size':op.z},G);if(op.a){e.setAttribute('text-anchor','middle');e.setAttribute('dominant-baseline','central')}if(op.b)e.setAttribute('font-weight','700');e.textContent=op.s;
+  const bb=e.getBBox(),id='c'+(++uid),cp=mk('clipPath',{id},defs),r=mk('rect',{x:bb.x-3,y:bb.y-8,width:0,height:bb.height+16},cp);e.setAttribute('clip-path',`url(#${id})`);
+  const by=bb.y+bb.height*.78;return anim(Math.max(160,op.s.length*40),p=>{r.setAttribute('width',(bb.width+6)*p);movePen(bb.x+bb.width*p,by)},tk).then(()=>op.box&&tk===token?run(pa(rect(bb.x-14,bb.y-6,bb.width+28,bb.height+14),{c:RED,w:2.4}),tk):0)}
+ const e=mk('path',{d:op.d,fill:'none',stroke:op.c,'stroke-width':op.w,'stroke-linecap':'round','stroke-linejoin':'round'},G);
+ const L=e.getTotalLength();e.style.strokeDasharray=L+' '+(L+2);e.style.strokeDashoffset=L;
+ return anim(Math.max(150,L*1.5),p=>{e.style.strokeDashoffset=L*(1-p);const q=e.getPointAtLength(L*p);movePen(q.x,q.y)},tk).then(()=>{if(tk===token)e.style.strokeDasharray='none'})}
+let Z=1,K='s',B=null;const $=id=>document.getElementById(id);
+async function runStep(){const task=B;if(busy||step>=task.s.length)return;busy=true;const tk=token;
+ for(const op of task.s[step]){await run(op,tk);if(tk!==token){busy=false;return}}
+ step++;busy=false;ui();
+ if(step<task.s.length&&(auto||instant)){await anim(instant?0:550,()=>{},tk);if(tk===token)await runStep()}else if(step>=task.s.length){pen.style.opacity=.35}}
+function ui(){const n=B.s.length;$('st').textContent=`шаг ${step}/${n}`;
+ $('bPlay').textContent=step>=n?'▶ С начала':(paused||!auto?'▶ Играть':'⏸ Пауза');
+ [...$('tabs').children].forEach((b,i)=>b.classList.toggle('on',i===Z-1));
+ [...$('modes').children].forEach(b=>b.classList.toggle('on',b.dataset.k===K))}
+function open(z,k,go=true){if(z)Z=z;if(k)K=k;B=K==='t'?TH[Z]:T[Z-1];token++;step=0;busy=false;paused=false;auto=go;G.innerHTML='';defs.innerHTML='';pen.style.opacity=1;sv.setAttribute('viewBox',`0 0 1000 ${B.h}`);movePen(60,40);ui();scrollTo({top:0});try{location.hash='z'+Z+K}catch(e){}if(go)runStep()}
+$('tabs').innerHTML=T.map((_,i)=>`<button data-z="${i+1}">Zad. ${i+1}</button>`).join('');
+$('tabs').onclick=e=>{const b=e.target.closest('button');if(b)open(+b.dataset.z)};
+$('modes').onclick=e=>{const b=e.target.closest('button');if(b)open(0,b.dataset.k)};
+const play=()=>{const n=B.s.length;if(step>=n)return open();if(busy){paused=!paused;auto=true}else{paused=false;auto=true;runStep()}ui()};
+$('bPlay').onclick=play;
+$('bNext').onclick=()=>{if(busy){if(paused){paused=false}return}auto=false;paused=false;runStep();ui()};
+$('bRe').onclick=()=>open();
+$('bAll').onclick=async()=>{if(step>=B.s.length)return;open(0,0,false);instant=true;auto=true;await runStep();instant=false;pen.style.opacity=.35;ui()};
+$('sp').onchange=e=>speed=+e.target.value;
+addEventListener('keydown',e=>{if(e.target.tagName==='SELECT')return;if(e.code==='Space'){e.preventDefault();play()}else if(e.key==='ArrowRight'){$('bNext').click()}else if(/^[1-8]$/.test(e.key))open(+e.key);else if(e.key==='t'||e.key==='е')open(0,K==='t'?'s':'t')});
+const start=()=>{const m=/^#z([1-8])([st])?$/.exec(location.hash);open(m?+m[1]:1,m&&m[2]?m[2]:'s')};
+(document.fonts&&document.fonts.ready?document.fonts.ready:Promise.resolve()).then(start);
+}
+</script>
+</body>
+</html>
